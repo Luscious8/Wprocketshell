@@ -1,0 +1,61 @@
+# CVE-2026-125812 (WP Rocket < 3.24.2) local test lab
+#
+#   wordpress  : WP + emulated vulnerable WP Rocket 3.24.1  -> http://127.0.0.1:8080
+#   db         : mariadb 10.11 (creates the `wordpress` database)
+#
+# The target site can reach a callback listener running on the HOST through
+# host.docker.internal (docker >= 20.10 with host-gateway). That is how the
+# exploit's attacker-controlled stylesheet/font server is exposed to the lab.
+
+services:
+  db:
+    image: mariadb:10.11
+    container_name: wpr-lab-db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_ROOT_PASSWORD: rootlabpw
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  wordpress:
+    image: wordpress:php8.2-apache
+    container_name: wpr-lab-wp
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8181:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DEBUG: 1
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_DEBUG_LOG', true);
+        define('WP_DEBUG_DISPLAY', false);
+        define('DISALLOW_FILE_MODS', true);
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # emulated vulnerable / patched WP Rocket
+      - ./lab/mu-plugins:/var/www/html/wp-content/mu-plugins
+      - wp_data:/var/www/html
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost/wp-login.php || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db_data:
+  wp_data:

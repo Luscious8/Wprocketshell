@@ -1,0 +1,21 @@
+# TLS material generated at runtime - NEVER commit a private key
+certs/
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# scanner output
+scan/*.json
+out.json
+targets.txt
+
+# lab artefacts
+lab/mu-plugins/.variant
+*.log
+
+# vendored upstream PoC: keep the reference, do not ship its git metadata
+research/poc/.git/
